@@ -1,0 +1,21 @@
+# arquivos gerados pelos projetos
+saida/
+audio/*.wav
+audio/*.mp3
+audio/*.m4a
+audio/palavras.json
+*.mp4
+*.tmp.*
+
+# modelos baixados (Whisper etc.)
+modelos-baixados/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# sistema
+.DS_Store
+Thumbs.db

@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Exemplo · estilo básico</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+#palco { background: #000; overflow: hidden; }
+#palco svg { display: block; }
+</style>
+</head>
+<body>
+<!--
+  ESTILO BÁSICO (um ponto de partida para aprender, não um padrão obrigatório)
+  · formas chapadas, sem textura, com contorno escuro único (#28232f) em tudo que é personagem ou objeto
+  · paleta curta: céu que muda com a hora, verdes e terras apagados, uma cor forte por personagem
+  · câmera simples: plano aberto, cortes secos para detalhes (marcados com " / " no roteiro), aproximação lenta
+  · vinheta escura nas bordas para levar o olho ao centro
+  · legenda grande, em blocos de até 3 palavras, palavra dita em amarelo, acima da área coberta pelas redes
+-->
+<div id="palco">
+<svg id="sv" viewBox="0 0 1080 1920" width="1080" height="1920">
+ <defs>
+  <linearGradient id="gCeu" x1="0" y1="0" x2="0" y2="1"><stop id="c0" offset="0"/><stop id="c1" offset="1"/></linearGradient>
+  <radialGradient id="gVinheta" cx=".5" cy=".45" r=".75"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient>
+ </defs>
+ <rect width="1080" height="1920" fill="url(#gCeu)"/>
+ <g id="cam" stroke="#28232f" stroke-width="6" stroke-linejoin="round">
+  <circle id="sol" cx="830" r="95" fill="#ffd36b" stroke="none"/>
+  <path d="M-300 1260 Q 150 1060 560 1200 T 1400 1160 V 2100 H -300 Z" fill="#6f8f68"/>
+  <rect x="-400" y="1310" width="1900" height="900" fill="#8a6a4a"/>
+  <g>
+   <rect x="660" y="880" width="380" height="432" fill="#e0bf95"/>
+   <path d="M625 892 L850 735 L1075 892 Z" fill="#b0503f"/>
+   <rect x="690" y="930" width="95" height="85" fill="#9cc0d6"/>
+   <rect x="930" y="930" width="80" height="85" fill="#9cc0d6"/>
+   <rect x="760" y="1080" width="130" height="232" fill="#6b4a32"/>
+   <circle cx="870" cy="1200" r="8" fill="#e8c46a" stroke-width="3"/>
+   <g id="bilhete">
+    <rect x="790" y="1120" width="70" height="56" fill="#fbf4e2" stroke-width="4"/>
+    <path d="M798 1136 H850 M798 1148 H844 M798 1160 H835" stroke="#7d6a5a" stroke-width="3"/>
+   </g>
+  </g>
+  <g id="lu">
+   <line id="pe1" y1="-80" stroke-width="16" stroke-linecap="round"/>
+   <line id="pe2" y1="-80" stroke-width="16" stroke-linecap="round"/>
+   <g id="tronco">
+    <ellipse cy="-150" rx="56" ry="80" fill="#3f6fb5"/>
+    <g id="cabeca"><circle cy="-272" r="50" fill="#f0c9a0"/>
+     <g id="olhos" fill="#28232f" stroke="none"><circle cx="-16" cy="-278" r="6"/><circle cx="16" cy="-278" r="6"/></g></g>
+   </g>
+  </g>
+ </g>
+ <rect width="1080" height="1920" fill="url(#gVinheta)"/>
+ <text id="leg" x="540" y="1420" text-anchor="middle" font-family="system-ui, 'Segoe UI', Roboto, sans-serif" font-weight="800" font-size="76"
+  fill="#fff" stroke="#14101c" stroke-width="14" stroke-linejoin="round" paint-order="stroke"></text>
+</svg>
+</div>
+
+<script src="timeline.js"></script>
+<script src="../../player/player.js"></script>
+<script>
+const TL = window.TIMELINE;
+const { T, C, legendaEm } = Player.tempos(TL);
+const { clamp, lerp, ease, mix } = Player.mat;
+const $ = id => document.getElementById(id);
+const P = TL.planos;          // cortes de câmera, na ordem das barras " / " do roteiro
+
+// onde o Lu está: anda da casa dele até a padaria enquanto a cena 2 é narrada
+function posLu(t) {
+  const a = T('s2', 'descia'), b = T('s2', 'dois') + .3, u = clamp((t - a) / (b - a));
+  return { x: lerp(230, 640, u), fase: u * 32 * Math.PI, anda: u > 0 && u < 1 };
+}
+// enquadramento de cada plano: centro (cx, cy) e zoom (z)
+function camAt(t, x) {
+  if (t < P[0]) return { cx: 540, cy: 960, z: 1 };
+  if (t < P[1]) return { cx: x, cy: 1250, z: 2.6 };                       // os pés contando passos
+  if (t < C.s3.inicio) return { cx: 540, cy: 960, z: 1 };
+  if (t < P[2]) return { cx: 640, cy: 1060, z: 1.3 + .1 * ease((t - C.s3.inicio) / 3) };   // aproximação lenta
+  if (t < P[3]) return { cx: 825, cy: 1190, z: 2.4 };                     // a porta
+  if (t < C.s4.inicio) return { cx: 640, cy: 1040, z: 3.0 };              // o rosto
+  if (t < P[4]) return { cx: 760, cy: 1100, z: 1.6 };
+  const u = ease((t - P[4]) / 1.2); return { cx: 825, cy: 1148, z: lerp(2.2, 3.6, u) };   // o bilhete
+}
+
+window.renderAt = (t, op = {}) => {
+  // céu: noite → amanhecer na cena 1, depois dia
+  const s1 = C.s1, dia = ease((t - s1.inicio) / (s1.fim - s1.inicio)), depois = ease((t - s1.fim) / 3);
+  $('c0').setAttribute('stop-color', t < s1.fim ? mix('#1b1d3a', '#f0a36a', dia) : mix('#f0a36a', '#8ec5e8', depois));
+  $('c1').setAttribute('stop-color', t < s1.fim ? mix('#3b3060', '#ffd9a0', dia) : mix('#ffd9a0', '#e3f2f7', depois));
+  $('sol').setAttribute('cy', (t < s1.fim ? lerp(1330, 760, dia) : lerp(760, 520, ease((t - s1.fim) / 12))).toFixed(1));
+
+  // personagem
+  const L = posLu(t), pulo = L.anda ? Math.abs(Math.sin(L.fase)) * 14 : 0, sw = L.anda ? Math.sin(L.fase) * 24 : 0;
+  const esp = Math.sin(Math.PI * clamp((t - T('s1', 'acordava')) / .9)) * .08;            // espreguiça em "acordava"
+  const inclina = 8 * ease((t - T('s3', 'fechada')) / .5) - 8 * ease((t - C.s4.inicio) / .6);
+  $('lu').setAttribute('transform', `translate(${L.x.toFixed(1)},${(1312 - pulo).toFixed(1)})`);
+  $('pe1').setAttribute('x1', -20); $('pe1').setAttribute('x2', (-20 + sw).toFixed(1));
+  $('pe2').setAttribute('x1', 20); $('pe2').setAttribute('x2', (20 - sw).toFixed(1));
+  $('tronco').setAttribute('transform', `scale(1,${(1 + esp).toFixed(3)})`);
+  $('cabeca').setAttribute('transform', `rotate(${inclina.toFixed(2)} 0 -230)`);
+  const pisca = (t % 3.7) < .12 ? .15 : 1, dorme = t < T('s1', 'acordava') ? .15 : 1;  // piscar também depende só de t
+  $('olhos').setAttribute('transform', `translate(0,-278) scale(1,${Math.min(pisca, dorme)}) translate(0,278)`);
+  const mexe = Math.sin(Math.PI * clamp((t - T('s4', 'volto')) / .6)) * 6;                 // o bilhete treme em "volto"
+  $('bilhete').setAttribute('transform', `rotate(${(-4 + mexe).toFixed(2)} 825 1148)`);
+
+  const c = camAt(t, L.x);
+  $('cam').setAttribute('transform', `translate(540,960) scale(${c.z}) translate(${-c.cx},${-c.cy})`);
+
+  const lg = op.legenda !== false ? legendaEm(t) : null;
+  $('leg').innerHTML = lg ? lg.palavras.map(w => `<tspan fill="${w.on ? '#ffd640' : '#fff'}">${w.p.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</tspan>`).join(' ') : '';
+  $('leg').setAttribute('opacity', lg ? lg.alfa.toFixed(3) : 0);
+};
+
+Player.montar({
+  palco: '#palco', timeline: TL, renderAt: window.renderAt, audio: 'audio/previa.wav', idioma: 'pt',
+  nota: 'Exemplo do estilo básico com tempos estimados. Rode "python scripts/alinhar.py exemplos/estilo-basico --estimar --bipes" para ouvir um bipe em cada palavra.'
+});
+</script>
+</body>
+</html>

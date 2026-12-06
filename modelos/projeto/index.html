@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Prévia</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+/* Fontes: use só fontes com licença aberta (ex.: OFL) e guarde o arquivo e a licença no projeto.
+@font-face { font-family: Titulo; src: url(fontes/MinhaFonte.ttf); } */
+#palco { background: #000; overflow: hidden; }
+#palco svg { display: block; }
+</style>
+</head>
+<body>
+<!-- Tudo dentro do #palco vai para o vídeo. 1080x1920 = vertical 9:16. -->
+<div id="palco">
+ <svg id="sv" viewBox="0 0 1080 1920" width="1080" height="1920">
+  <rect id="fundo" width="1080" height="1920"/>
+  <g id="cam">
+   <circle id="bola" r="90" fill="#ffffff"/>
+   <text id="nome" x="540" y="700" text-anchor="middle" font-family="system-ui, sans-serif" font-size="64" font-weight="700" fill="#ffffff" opacity=".6"></text>
+  </g>
+  <text id="leg" x="540" y="1400" text-anchor="middle" font-family="system-ui, sans-serif" font-weight="800" font-size="76"
+   fill="#fff" stroke="#000" stroke-width="12" stroke-linejoin="round" paint-order="stroke"></text>
+ </svg>
+</div>
+
+<script src="timeline.js"></script>
+<script src="player.js"></script>
+<script>
+const TL = window.TIMELINE;
+const { T, Tf, C, legendaEm } = Player.tempos(TL);          // T('s2','palavra') = quando a palavra começa
+const { clamp, lerp, ease, mix } = Player.mat;
+const $ = id => document.getElementById(id);
+
+// Desenha o quadro do tempo t. Regra de ouro: só depende de t (nada de Date, Math.random ou estado guardado).
+window.renderAt = (t, op = {}) => {
+  const cena = TL.cenas.find(c => t >= c.inicio && t < c.fim) || TL.cenas[TL.cenas.length - 1];
+  const u = (t - cena.inicio) / (cena.fim - cena.inicio);        // 0→1 dentro da cena
+
+  $('fundo').setAttribute('fill', cena.id === 's1' ? mix('#202a44', '#3a4f7a', u) : mix('#3a4f7a', '#6b8fb3', u));
+  $('nome').textContent = cena.nome;
+  // exemplo de movimento preso à fala: a bola sobe quando a palavra "corte" é dita
+  const sobe = ease((t - T('s2', 'corte')) / 0.5);
+  $('bola').setAttribute('cx', lerp(240, 840, u).toFixed(1));
+  $('bola').setAttribute('cy', (1100 - 300 * sobe).toFixed(1));
+
+  // câmera: cada corte (TL.planos) pode ter um enquadramento
+  const plano = TL.planos.filter(p => p <= t).length;             // 0 antes do 1º corte, 1 depois...
+  const z = plano % 2 ? 1.4 : 1;
+  $('cam').setAttribute('transform', `translate(540,960) scale(${z}) translate(-540,-960)`);
+
+  // legenda: blocos curtos, palavra dita em destaque
+  const lg = op.legenda !== false ? legendaEm(t) : null;
+  $('leg').innerHTML = lg ? lg.palavras.map(w => `<tspan fill="${w.on ? '#ffd640' : '#fff'}">${w.p.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</tspan>`).join(' ') : '';
+  $('leg').setAttribute('opacity', lg ? lg.alfa.toFixed(3) : 0);
+};
+
+Player.montar({ palco: '#palco', timeline: TL, renderAt: window.renderAt, audio: 'audio/previa.wav', idioma: 'pt' });
+</script>
+</body>
+</html>

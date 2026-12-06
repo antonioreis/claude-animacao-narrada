@@ -1,0 +1,10 @@
+// Roteiro do vídeo. Uma cena começa com "## id | nome".
+// Tags entre colchetes ([pause], [softly]...) ficam para a narração e não entram na legenda.
+// Uma barra " / " marca um corte de câmera antes da palavra seguinte.
+// Linhas que começam com // são comentários.
+
+## s1 | Abertura
+Este é o primeiro trecho do roteiro. [pause] Troque pelo seu texto.
+
+## s2 | Segunda cena
+Cada cena vira uma faixa na linha do tempo, / e cada barra vira um corte de câmera.

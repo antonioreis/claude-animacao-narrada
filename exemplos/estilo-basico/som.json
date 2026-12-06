@@ -1,0 +1,11 @@
+{
+ "camadas": [
+  {"tipo": "ruido", "de": "inicio", "ate": "fim", "volume": 0.035, "cor": "marrom", "passa_baixa": 400, "fade": 1.2},
+  {"tipo": "vento", "de": "s2", "ate": "s3", "volume": 0.06, "fade": 1.0}
+ ],
+ "eventos": [
+  {"tipo": "passo", "em": "s2:descia", "repetir": 10, "intervalo": 0.38, "volume": 0.25},
+  {"tipo": "batida", "em": "s3:fechada", "atraso": 0.05, "volume": 0.5},
+  {"tipo": "sino", "em": "s4:volto", "volume": 0.08, "freq": 880}
+ ]
+}

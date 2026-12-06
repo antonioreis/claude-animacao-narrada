@@ -1,0 +1,8 @@
+{
+ "camadas": [
+  {"tipo": "ruido", "de": "inicio", "ate": "fim", "volume": 0.04, "cor": "marrom", "passa_baixa": 500, "fade": 1.0}
+ ],
+ "eventos": [
+  {"tipo": "sino", "em": "s2", "atraso": -0.2, "volume": 0.12}
+ ]
+}

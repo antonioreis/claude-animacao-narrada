@@ -1,0 +1,13 @@
+// Exemplo do estilo básico. Quatro cenas curtas, cortes de câmera marcados com " / ".
+
+## s1 | Amanhecer
+Todo dia, o Lu acordava antes do sol.
+
+## s2 | O caminho
+Descia a ladeira / contando os passos. / Sempre trinta e dois.
+
+## s3 | A porta
+Naquela manhã, a / porta da padaria estava / fechada.
+
+## s4 | O bilhete
+Só havia um / bilhete, escrito à mão: volto já.
