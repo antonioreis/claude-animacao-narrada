@@ -3,3 +3,4 @@
 numpy>=1.24
 faster-whisper>=1.0
 playwright>=1.40
+Pillow>=10          # só para alinhar.py --fonte-legenda (medir a largura da legenda)

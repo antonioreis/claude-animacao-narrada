@@ -3,6 +3,7 @@
     python scripts/alinhar.py <projeto>              # com a narração: tempos reais
     python scripts/alinhar.py <projeto> --estimar    # sem narração: tempos estimados, para desenhar antes
     python scripts/alinhar.py <projeto> --estimar --bipes   # idem, com um bipe por palavra na prévia
+    python scripts/alinhar.py <projeto> --fonte-legenda fontes/X.ttf   # divide a legenda pela largura real
 
 Com narração, usa <projeto>/audio/palavras.json (transcrever.py) e a própria narração:
   1. casa as palavras do roteiro com as do Whisper por programação dinâmica (o texto certo vem do
@@ -18,6 +19,7 @@ import argparse
 import difflib
 import json
 import os
+import re
 import sys
 
 import numpy as np
@@ -36,6 +38,13 @@ ap.add_argument("--cauda", type=float, default=1.2, help="segundos de imagem dep
 ap.add_argument("--fps", type=int, default=30)
 ap.add_argument("--max-palavras", type=int, default=3, help="palavras por bloco de legenda")
 ap.add_argument("--max-letras", type=int, default=21, help="caracteres por bloco de legenda")
+ap.add_argument("--fonte-legenda", help="arquivo .ttf da legenda; com ele, os blocos são divididos pela largura real")
+ap.add_argument("--tamanho-legenda", type=float, default=76, help="tamanho da fonte da legenda (px)")
+ap.add_argument("--espacamento-legenda", type=float, default=0, help="letter-spacing da legenda (px por letra)")
+ap.add_argument("--largura-legenda", type=float, default=740,
+                help="largura máxima da legenda (px); padrão para 1080 de largura: 1080 - 2*164 - 12 de folga")
+ap.add_argument("--sem-palavra-curta", action="store_true",
+                help="não leva a palavra curta do fim para o bloco seguinte (idiomas fora pt/en)")
 ap.add_argument("--idioma", default="pt")
 ap.add_argument("--ruido", type=float, default=-38, help="dB abaixo do qual conta como silêncio")
 ap.add_argument("--silencio-min", type=float, default=0.35, help="duração mínima de um silêncio (s)")
@@ -172,15 +181,35 @@ palavras = [{"p": w["p"], "i": round(st[q] + R, 3), "f": round(en[q] + R, 3), "c
             for q, (k, w) in enumerate(S)]
 planos = sorted(round(max(tl_cenas[k]["inicio"], st[q] + R - 0.12), 3) for q, (k, w) in enumerate(S) if w["corte"])
 
+_fonte = []
+def largura(txt):
+    """Largura do texto na fonte da legenda; 0 sem fonte (vale só a regra de letras)."""
+    if not args.fonte_legenda:
+        return 0
+    if not _fonte:
+        from PIL import ImageFont
+        _fonte.append(ImageFont.truetype(args.fonte_legenda, args.tamanho_legenda))
+    return _fonte[0].getlength(txt) + args.espacamento_legenda * len(txt)
+
+def curta(w):
+    """Palavra curta que não deve fechar um bloco: 'e', 'com', 'o', 'de', 'a', 'the', 'of'..."""
+    return w == w.lower() and len(re.sub(r"[^\w]", "", w)) <= 3 and w[-1:].isalpha()
+
 legendas = []
 for k in range(len(cenas)):
     bloco = []
     for q in idx[k]:
         texto = " ".join(palavras[x]["p"] for x in bloco + [q])
-        if bloco and (len(bloco) >= args.max_palavras or len(texto) > args.max_letras
-                      or palavras[bloco[-1]]["p"][-1] in ",.;:!?…"):
+        larga = largura(texto) > args.largura_legenda
+        pont = bool(bloco) and palavras[bloco[-1]]["p"][-1] in ",.;:!?…"
+        if bloco and (len(bloco) >= args.max_palavras or len(texto) > args.max_letras or larga or pont):
+            leva = []
+            # dividido só pela largura: a palavra curta do fim vai junto para o bloco seguinte
+            so_largura = larga and not pont and len(bloco) < args.max_palavras and len(texto) <= args.max_letras
+            if so_largura and len(bloco) >= 2 and not args.sem_palavra_curta and curta(palavras[bloco[-1]]["p"]):
+                leva = [bloco.pop()]
             legendas.append(bloco)
-            bloco = []
+            bloco = leva
         bloco.append(q)
     legendas.append(bloco)
 legendas = [{"palavras": b, "i": palavras[b[0]]["i"], "f": palavras[b[-1]]["f"], "cena": palavras[b[0]]["cena"]}
