@@ -24,7 +24,7 @@ Decisões de estilo (do usuário): fonte, tamanho, cor, cor de destaque, contorn
 caixa alta, animação de entrada. Referências práticas para 1080 px de largura:
 
 - 70–92 px, peso 700–800, contorno escuro de 10–14 px (`paint-order: stroke`);
-- linha de base acima de ≈ 1500 px em 9:16, fora da área coberta pela interface das redes (tecla `G`);
+- texto terminando acima de 83% da altura (≈ 1590 px em 9:16), fora da área coberta pela interface das redes (tecla `G`; medidas em `referencias/player.md`);
 - margem lateral de ≥ 60 px; blocos curtos evitam quebra de linha.
 
 ## Sem legenda

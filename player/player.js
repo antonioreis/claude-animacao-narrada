@@ -11,7 +11,8 @@
  *
  *   Opções: largura, altura (padrão 1080x1920), idioma ('pt'|'en'), tema ({fundo, texto, apagado, botao,
  *   borda, destaque, escuro}), areaSegura ([{x,y,w,h,rotulo}]), nota (texto), fundoPagina (false = não
- *   mexe no <body>). Sem timeline: duracao, fps, cenas, planos, palavras, legendas soltos.
+ *   mexe no <body>), disposicao ('abaixo' | 'lado' | 'auto': onde ficam os controles; o botão Controles e a
+ *   tecla D trocam, e a escolha fica guardada no navegador). Sem timeline: duracao, fps, cenas, planos, palavras, legendas soltos.
  *   Retorna { seek(t), play(), pause(), tempo(), cena() }.
  *
  * AJUDANTES PARA A CENA
@@ -70,11 +71,13 @@ const TXT = {
   mute:'Sem som', caption:'Legenda', safe:'Área segura', speed:'Velocidade', full:'Tela cheia',
   copy:'Copiar ponto', copied:'Copiado ✓', help:'Atalhos', close:'Fechar', pos:'Posição no vídeo',
   scene:'cena', word:'palavra', frame:'quadro', noAudio:'sem áudio', toggle:'Clique para tocar ou pausar',
+  disp:'Controles', dAuto:'automático', dBelow:'abaixo', dSide:'ao lado', dTitle:'Posição dos controles (D)',
   safeNote:'coberto pela interface das redes (aprox.)', dec:',',
+  safeTop:'barra do topo', safeSide:'botões', safeBottom:'perfil e descrição', 
   keys:[['Espaço · K','tocar / pausar'],['← →','voltar / avançar 5 s'],[', .','quadro anterior / próximo'],
    ['[ ]','cena anterior / próxima'],['1 … 9','ir para a cena'],['R','recomeçar a cena'],['Home · End','início / fim'],
    ['A · B','marcar o trecho (Esc limpa)'],['L','trocar o modo de repetir'],['− +','velocidade'],['M','sem som'],
-   ['C','legenda'],['G','área segura'],['F','tela cheia'],['P','copiar ponto'],['? · H','esta lista']] },
+   ['C','legenda'],['G','área segura'],['F','tela cheia'],['P','copiar ponto'],['D','controles abaixo / ao lado'],['? · H','esta lista']] },
  en: { play:'▶ Play', pause:'❚❚ Pause', prev:'Previous scene', next:'Next scene', restart:'Restart scene',
   back:'Back 5 s', fwd:'Forward 5 s', fprev:'Previous frame', fnext:'Next frame',
   repeat:'Loop', rNone:'off', rScene:'scene', rAB:'A–B range', rAll:'all',
@@ -82,11 +85,13 @@ const TXT = {
   mute:'Mute', caption:'Captions', safe:'Safe area', speed:'Speed', full:'Fullscreen',
   copy:'Copy point', copied:'Copied ✓', help:'Shortcuts', close:'Close', pos:'Position',
   scene:'scene', word:'word', frame:'frame', noAudio:'no audio', toggle:'Click to play or pause',
+  disp:'Controls', dAuto:'auto', dBelow:'below', dSide:'side', dTitle:'Controls position (D)',
   safeNote:'covered by social app UI (approx.)', dec:'.',
+  safeTop:'top bar', safeSide:'buttons', safeBottom:'profile and caption', 
   keys:[['Space · K','play / pause'],['← →','back / forward 5 s'],[', .','previous / next frame'],
    ['[ ]','previous / next scene'],['1 … 9','go to scene'],['R','restart scene'],['Home · End','start / end'],
    ['A · B','set range (Esc clears)'],['L','cycle loop mode'],['− +','speed'],['M','mute'],
-   ['C','captions'],['G','safe area'],['F','fullscreen'],['P','copy point'],['? · H','this list']] }
+   ['C','captions'],['G','safe area'],['F','fullscreen'],['P','copy point'],['D','controls below / side'],['? · H','this list']] }
 };
 const VEL = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2];
 
@@ -99,6 +104,15 @@ const CSS = `
 .pl-wrap:fullscreen{width:100vw!important;height:100vh!important;border-radius:0;box-shadow:none}
 .pl-wrap>.pl-palco,.pl-safe{position:absolute;left:0;top:0;transform-origin:0 0}
 .pl-ui{width:100%;max-width:560px;display:flex;flex-direction:column;gap:10px}
+.pl-opc{display:flex;flex-direction:column;gap:10px}
+/* controles abaixo: mais largos e compactos, para sobrar altura para o vídeo */
+.pl-abaixo .pl-ui{max-width:900px;gap:8px}
+.pl-abaixo .pl-tl{height:38px}
+.pl-abaixo .pl-cenas{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;padding-bottom:2px}
+.pl-abaixo .pl-cenas button{flex:none}
+.pl-abaixo .pl-agora{padding:5px 12px}
+.pl-abaixo .pl-opc{flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px 16px}
+.pl-abaixo .pl-opc .pl-row{gap:6px}
 .pl-lado .pl-ui{width:430px;max-height:calc(100vh - 24px);overflow:auto;padding-right:2px}
 .pl button,.pl select{font:inherit;color:var(--pl-texto);background:var(--pl-botao);border:1px solid var(--pl-borda);border-radius:8px;min-height:40px;padding:0 10px;cursor:pointer}
 .pl button:hover,.pl select:hover{border-color:var(--pl-apagado)}
@@ -188,13 +202,17 @@ function montar(op) {
  palco.classList.add('pl-palco'); palco.style.width = W + 'px'; palco.style.height = H + 'px';
  wrap.appendChild(palco);
 
+ // padrão medido no Instagram Reels (celular 1080×2340, vídeo 9:16 com legenda). Na tela alta o vídeo ocupa a
+ // área entre a barra de status e a de navegação e é ampliado para preencher: perde ~3,7% de cada lado.
+ const R_ = (fx, fy, fw, fh, rotulo) => ({ x:Math.round(W * fx), y:Math.round(H * fy), w:Math.round(W * fw), h:Math.round(H * fh), rotulo });
  const zonas = op.areaSegura || [
-  { x:0, y:0, w:W, h:Math.round(H * .11) },
-  { x:0, y:Math.round(H * .80), w:W, h:H - Math.round(H * .80), rotulo:true },
-  { x:Math.round(W * .83), y:Math.round(H * .47), w:W - Math.round(W * .83), h:Math.round(H * .33) }];
+  R_(0, 0, 1, .065, L.safeTop),                    // "+", Reels, Amigos
+  R_(.848, .513, .152, .487, L.safeSide),          // curtir, comentar, repostar, enviar, salvar, menu
+  R_(0, .831, .848, .169, L.safeBottom),           // foto, nome, Seguir, descrição, "Seguido(a) por"
+  R_(0, .065, .037, .766), R_(.963, .065, .037, .448)];   // laterais cortadas em celulares altos
  const safe = document.createElement('div'); safe.className = 'pl-safe';
  safe.style.width = W + 'px'; safe.style.height = H + 'px';
- safe.innerHTML = zonas.map(z => `<div style="left:${z.x}px;top:${z.y}px;width:${z.w}px;height:${z.h}px">${z.rotulo ? esc(L.safeNote) : ''}</div>`).join('');
+ safe.innerHTML = zonas.map(z => `<div style="left:${z.x}px;top:${z.y}px;width:${z.w}px;height:${z.h}px">${z.rotulo === true ? esc(L.safeNote) : z.rotulo ? esc(z.rotulo) : ''}</div>`).join('');
  wrap.appendChild(safe);
 
  const ui = document.createElement('div'); ui.className = 'pl-ui'; root.appendChild(ui);
@@ -217,6 +235,7 @@ function montar(op) {
   <button data-a="next" title="${esc(L.next)} ( ] )" aria-label="${esc(L.next)}">⏭</button>
  </div>
  <div class="pl-tempo"><span><b class="pl-t"></b> / ${fmt(D)}</span><span class="pl-tc"></span></div>
+ <div class="pl-opc">
  <div class="pl-row">
   <label>${esc(L.repeat)} <select data-o="rep">
    <option value="nada">${esc(L.rNone)}</option><option value="cena">${esc(L.rScene)}</option>
@@ -230,7 +249,8 @@ function montar(op) {
   <label><input type="checkbox" data-o="safe"> ${esc(L.safe)}</label>
  </div>
  <div class="pl-row">
-  <button data-a="copy">${esc(L.copy)}</button><button data-a="full">${esc(L.full)}</button><button data-a="help" aria-label="${esc(L.help)}">?</button>
+  <button data-a="copy">${esc(L.copy)}</button><button data-a="disp" title="${esc(L.dTitle)}"></button><button data-a="full">${esc(L.full)}</button><button data-a="help" aria-label="${esc(L.help)}">?</button>
+ </div>
  </div>
  ${op.nota ? `<p class="pl-nota">${esc(op.nota)}</p>` : ''}
  <div class="pl-ajuda" hidden><div role="dialog" aria-label="${esc(L.help)}"><h2>${esc(L.help)}</h2><table>
@@ -246,6 +266,8 @@ function montar(op) {
 
  // ---------- estado ----------
  let t = 0, playing = false, last = 0, rate = 1, rep = 'nada', repCena = 0, A = null, B = null;
+ const DISP = ['auto', 'abaixo', 'lado'], lerDisp = () => { try { return localStorage.getItem('pl-disposicao'); } catch (e) { return null; } };
+ let disp = [lerDisp(), op.disposicao].find(v => DISP.includes(v)) || 'auto';
  let leg = true, sujo = true, drawnT = -1, drawnLeg = null, hashT = 0, arrastando = false;
  const au = op.audio ? new Audio(op.audio) : null; let audioOK = false;
  if (au) { au.preload = 'auto'; au.addEventListener('error', () => { audioOK = false; }); }
@@ -296,12 +318,16 @@ function montar(op) {
    try { document.execCommand('copy'); ok(); } catch (e) {} a.remove(); };
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(s).then(ok, velho); else velho();
  }
+ const btnDisp = q('[data-a=disp]');
+ const rotDisp = () => { btnDisp.textContent = L.disp + ': ' + { auto:L.dAuto, abaixo:L.dBelow, lado:L.dSide }[disp]; };
+ function trocaDisp() { disp = DISP[(DISP.indexOf(disp) + 1) % DISP.length]; try { localStorage.setItem('pl-disposicao', disp); } catch (e) {} rotDisp(); fit(); }
+ rotDisp();
  const abreAjuda = v => { ajuda.hidden = !v; };
  const marcaCb = (cb, v) => { cb.checked = v; cb.dispatchEvent(new Event('change')); };
 
  const ACOES = { play:toggle, prev:() => cenaRel(-1), next:() => cenaRel(1), restart:() => irCena(cenaEm(t)),
   back:() => seek(t - 5), fwd:() => seek(t + 5), fprev:() => quadro(-1), fnext:() => quadro(1),
-  A:() => marca('A'), B:() => marca('B'), copy:copiar, full:tela, help:() => abreAjuda(ajuda.hidden) };
+  A:() => marca('A'), B:() => marca('B'), copy:copiar, disp:trocaDisp, full:tela, help:() => abreAjuda(ajuda.hidden) };
  ui.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.c !== undefined) irCena(+b.dataset.c); else if (ACOES[b.dataset.a]) ACOES[b.dataset.a]();
@@ -349,6 +375,7 @@ function montar(op) {
    case 'g': case 'G': marcaCb(cbSafe, !cbSafe.checked); break;
    case 'f': case 'F': tela(); break;
    case 'p': case 'P': copiar(); break;
+   case 'd': case 'D': trocaDisp(); break;
    case '?': case 'h': case 'H': abreAjuda(true); break;
    default: if (/^[1-9]$/.test(k)) irCena(+k - 1); else ok = false;
   }
@@ -361,9 +388,10 @@ function montar(op) {
   let k, ox = 0, oy = 0;
   if (fs) { k = Math.min(innerWidth / W, innerHeight / H); ox = (innerWidth - W * k) / 2; oy = (innerHeight - H * k) / 2; }
   else {
-   const lado = innerWidth >= 860; root.classList.toggle('pl-lado', lado);
+   const lado = disp === 'lado' || (disp === 'auto' && innerWidth >= 860);
+   root.classList.toggle('pl-lado', lado); root.classList.toggle('pl-abaixo', !lado);
    k = lado ? Math.min((innerHeight - 24) / H, (innerWidth - ui.offsetWidth - 52) / W, 1)
-            : Math.min((innerHeight - ui.offsetHeight - 44) / H, (innerWidth - 24) / W, 1);
+            : Math.min(Math.max((innerHeight - ui.offsetHeight - 44) / H, innerHeight * .58 / H), (innerWidth - 24) / W, 1);   // abaixo: o vídeo fica com pelo menos 58% da altura; o resto rola
    k = Math.max(.12, k);
    wrap.style.width = W * k + 'px'; wrap.style.height = H * k + 'px';
   }
